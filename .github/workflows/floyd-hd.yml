@@ -20,6 +20,17 @@ jobs:
       GIT_VCPKG_COMMIT: 9e593bb18ea69cc5095e012465dcd675a822ed0d
     steps:
       - uses: actions/checkout@v4
+      - name: Nur benoetigte Bibliotheken (AGOS/Floyd)
+        shell: pwsh
+        run: |
+          # ScummVMs vcpkg.json enthaelt Bibliotheken fuer alle Engines (curl, fluidsynth, openmpt, discord ...).
+          # Einige davon bauen mit dem aktuellen MSVC nicht mehr - Floyd braucht sie nicht.
+          $m = @{
+            name = "scummvm"; "version-string" = "latest";
+            dependencies = @("sdl2","zlib","libmad","fribidi","libogg","libvorbis","libflac","libpng","libtheora","freetype","libjpeg-turbo")
+          }
+          $m | ConvertTo-Json -Depth 3 | Set-Content vcpkg.json -Encoding utf8
+          Get-Content vcpkg.json
       - name: Install vcpkg
         uses: lukka/run-vcpkg@v11
         id: runvcpkg
@@ -31,8 +42,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-floyd-${{ env.GIT_VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-floyd-${{ env.GIT_VCPKG_COMMIT }}-
+          key: vcpkg-floyd2-${{ env.GIT_VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-floyd2-${{ env.GIT_VCPKG_COMMIT }}-
       - name: Build create_project
         run: |
           cd devtools/create_project/cmake
@@ -42,7 +53,7 @@ jobs:
         run: |
           mkdir build-scummvm
           cd build-scummvm
-          ../devtools/create_project/cmake/Debug/create_project.exe .. --msvc --vcpkg --disable-all-engines --enable-engine=agos,agos2 --enable-theoradec --enable-vorbis --enable-png
+          ../devtools/create_project/cmake/Debug/create_project.exe .. --msvc --vcpkg --disable-all-engines --enable-engine=agos,agos2 --disable-mpeg2 --disable-fluidsynth --disable-libcurl --disable-sdlnet --disable-http --disable-cloud --disable-discord --disable-openmpt --disable-vpx --disable-faad --disable-mikmod --disable-gif
       - uses: microsoft/setup-msbuild@v2
       - name: Install vcpkg packages
         run: vcpkg install
@@ -50,7 +61,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-floyd-${{ env.GIT_VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          key: vcpkg-floyd2-${{ env.GIT_VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
       - name: Build scummvm
         run: |
           cd build-scummvm
