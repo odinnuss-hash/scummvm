@@ -57,6 +57,7 @@ MODULE_OBJS := \
 	vga_s1.o \
 	vga_s2.o \
 	window.o \
+	retrosuite.o \
 	zones.o
 
 ifdef ENABLE_AGOS2

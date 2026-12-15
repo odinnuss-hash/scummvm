@@ -823,6 +823,11 @@ protected:
 	uint getItem1ID() {return 1;}
 	uint itemPtrToID(Item *id);
 	Item *me();
+
+	// RetroSuite-Bruecke (Floyd-HD)
+	void retroSuiteTick();
+	uint32 _retroSuiteLastTick = 0;
+	Common::String _retroSuiteLast;
 	Item *actor();
 
 	void uncompressText(byte *ptr);

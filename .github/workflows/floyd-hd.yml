@@ -1,0 +1,75 @@
+name: Floyd-HD (Windows x64)
+# Baut die RetroSuite-Fassung von ScummVM (nur AGOS-Engine) und veroeffentlicht
+# sie als GitHub-Release. Die RetroSuite laedt dieses Release wie jedes andere Projekt.
+on:
+  push:
+    branches: [floyd-hd]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-2025-vs2026
+    env:
+      CONFIGURATION: Release
+      PLATFORM: x64
+      VCPKG_DEFAULT_TRIPLET: x64-windows
+      VCPKG_INSTALLED_DIR: ${{ github.workspace }}/vcpkg_installed
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg_cache,readwrite
+      VCPKG_OVERLAY_PORTS: ${{ github.workspace }}/.github/vcpkg-ports
+      GIT_VCPKG_COMMIT: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install vcpkg
+        uses: lukka/run-vcpkg@v11
+        id: runvcpkg
+        with:
+          vcpkgGitCommitId: ${{ env.GIT_VCPKG_COMMIT }}
+      - name: Integrate vcpkg
+        run: ${{ steps.runvcpkg.outputs.RUNVCPKG_VCPKG_ROOT_OUT }}/vcpkg integrate install
+      - name: Restore vcpkg cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: vcpkg-floyd-${{ env.GIT_VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-floyd-${{ env.GIT_VCPKG_COMMIT }}-
+      - name: Build create_project
+        run: |
+          cd devtools/create_project/cmake
+          cmake .
+          cmake --build . -j 2
+      - name: Call create_project
+        run: |
+          mkdir build-scummvm
+          cd build-scummvm
+          ../devtools/create_project/cmake/Debug/create_project.exe .. --msvc --vcpkg --disable-all-engines --enable-engine=agos,agos2 --enable-theoradec --enable-vorbis --enable-png
+      - uses: microsoft/setup-msbuild@v2
+      - name: Install vcpkg packages
+        run: vcpkg install
+      - name: Save vcpkg cache
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: vcpkg-floyd-${{ env.GIT_VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+      - name: Build scummvm
+        run: |
+          cd build-scummvm
+          msbuild scummvm.sln /m /p:VcpkgEnableManifest=true /p:BuildInParallel=true /p:Configuration=Release /p:PreferredToolArchitecture=x64 /p:Platform=x64 /v:minimal
+      - name: Paket schnueren
+        shell: pwsh
+        run: |
+          $out = "floyd-hd"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item build-scummvm/Releasex64/*.exe $out
+          Copy-Item "$env:VCPKG_INSTALLED_DIR/x64-windows/bin/*.dll" $out
+          Copy-Item gui/themes/*.zip $out -ErrorAction SilentlyContinue
+          Copy-Item dists/engine-data/*.dat $out -ErrorAction SilentlyContinue
+          "Floyd-HD (RetroSuite) - ScummVM-Fassung, Branch floyd-hd, Commit $env:GITHUB_SHA" | Out-File "$out/LIESMICH.txt" -Encoding utf8
+          Compress-Archive -Path "$out/*" -DestinationPath "floyd-hd-windows-x64.zip"
+      - name: Release veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "floyd-hd-" + (Get-Date -Format "yyyy.MM.dd-HHmm")
+          gh release create $tag floyd-hd-windows-x64.zip --target $env:GITHUB_SHA --title "Floyd-HD $tag" --notes "Automatischer Build der RetroSuite-Fassung (AGOS-Engine)."

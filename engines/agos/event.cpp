@@ -482,6 +482,7 @@ void AGOSEngine::delay(uint amount) {
 	_rnd.getRandomNumber(2);
 
 	do {
+		retroSuiteTick();
 		while (!_inCallBack && cur >= _lastVgaTick + vgaPeriod && !_pause) {
 			_lastVgaTick += vgaPeriod;
 
