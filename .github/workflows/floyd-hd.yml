@@ -74,7 +74,12 @@ jobs:
           Copy-Item build-scummvm/Releasex64/*.exe $out
           Copy-Item "$env:VCPKG_INSTALLED_DIR/x64-windows/bin/*.dll" $out
           Copy-Item gui/themes/*.zip $out -ErrorAction SilentlyContinue
-          Copy-Item dists/engine-data/*.dat $out -ErrorAction SilentlyContinue
+          # Deutsche Menues, Symbole und Grafikfilter
+          Copy-Item gui/themes/translations.dat, gui/themes/gui-icons.dat, gui/themes/shaders.dat $out -ErrorAction SilentlyContinue
+          # Nur die Engine-Daten, die AGOS/die Oberflaeche braucht
+          Copy-Item dists/engine-data/fonts.dat, dists/engine-data/encoding.dat, dists/engine-data/achievements.dat $out -ErrorAction SilentlyContinue
+          # Visual-C++-Laufzeit mitliefern (falls auf dem PC nicht installiert)
+          Copy-Item "$env:WINDIR/System32/msvcp140.dll", "$env:WINDIR/System32/vcruntime140.dll", "$env:WINDIR/System32/vcruntime140_1.dll" $out -ErrorAction SilentlyContinue
           "Floyd-HD (RetroSuite) - ScummVM-Fassung, Branch floyd-hd, Commit $env:GITHUB_SHA" | Out-File "$out/LIESMICH.txt" -Encoding utf8
           Compress-Archive -Path "$out/*" -DestinationPath "floyd-hd-windows-x64.zip"
       - name: Release veroeffentlichen
